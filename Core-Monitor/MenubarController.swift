@@ -157,6 +157,13 @@ final class SingleMenuBarItemController: NSObject, NSPopoverDelegate {
     // Keep the hosting controller alive
     private var hostingController: NSHostingController<AnyView>?
     private var lastStatusState: StatusButtonState?
+    // Width the item keeps, so it does not resize when a value gains a digit.
+    private var reservedWidth: CGFloat = 0
+    private var lastNaturalWidth: CGFloat = 0
+    private var narrowSince: TimeInterval?
+    private var narrowWidest: CGFloat = 0
+    // Only the network rate stays far below its peak for long periods.
+    private static let networkShrinkDelay: TimeInterval = 30
 
     init(
         kind:                     MenuBarItemKind,
@@ -189,6 +196,11 @@ final class SingleMenuBarItemController: NSObject, NSPopoverDelegate {
         // status item: the system handles tinting, spacing, and appearance.
         button.image = statusBarIcon()
         button.imagePosition = .imageLeading
+        // Start at the widest value the metric can show, so the item does not
+        // widen the first time a value gains a digit.
+        for sample in Self.widestLabels(for: kind) {
+            reservedWidth = max(reservedWidth, measuredWidth(of: sample, in: button))
+        }
     }
 
     func refresh() {
@@ -204,18 +216,79 @@ final class SingleMenuBarItemController: NSObject, NSPopoverDelegate {
             lastStatusState = state
             return
         }
-        guard lastStatusState != state else { return }
+        let labelChanged = lastStatusState != state
+        let natural = labelChanged ? measuredWidth(of: state.labelText, in: button) : lastNaturalWidth
+        let previousWidth = reservedWidth
+        // This runs before the unchanged-label check, so a steady low value can
+        // still shrink the network item.
+        reserveWidth(for: natural, now: ProcessInfo.processInfo.systemUptime)
+        guard labelChanged || reservedWidth != previousWidth else { return }
 
+        statusItem.length = reservedWidth
+        // NSStatusBarButton centers the icon and title as one group, whatever
+        // the alignment. Padding the title to the reserved width keeps the icon
+        // in place when the value gets narrower.
+        button.attributedTitle = Self.statusTitle(
+            state.labelText,
+            tone: state.tone,
+            trailingPadding: reservedWidth - natural
+        )
+        lastNaturalWidth = natural
+        lastStatusState = state
+    }
+
+    private static func statusTitle(_ text: String, tone: StatusTone, trailingPadding: CGFloat = 0) -> NSAttributedString {
         // The icon stays a system-tinted template image; only the value text
         // carries a tone color, and only when something needs attention.
-        button.attributedTitle = NSAttributedString(
-            string: " " + state.labelText,
+        let title = NSMutableAttributedString(
+            string: " " + text,
             attributes: [
-                .foregroundColor: state.tone.color,
-                .font: Self.labelFont
+                .foregroundColor: tone.color,
+                .font: labelFont
             ]
         )
-        lastStatusState = state
+        if trailingPadding > 0, title.length > 0 {
+            // Kerning adds width without adding characters, so VoiceOver still
+            // reads only the value.
+            title.addAttribute(.kern, value: trailingPadding, range: NSRange(location: title.length - 1, length: 1))
+        }
+        return title
+    }
+
+    // The button's own measurement includes the icon, the icon-to-text gap,
+    // and the cell padding, so no hardcoded constant is needed.
+    private func measuredWidth(of text: String, in button: NSStatusBarButton) -> CGFloat {
+        button.attributedTitle = Self.statusTitle(text, tone: .normal)
+        return ceil(button.intrinsicContentSize.width)
+    }
+
+    private func reserveWidth(for natural: CGFloat, now: TimeInterval) {
+        if natural >= reservedWidth {
+            reservedWidth = natural
+            narrowSince = nil
+            narrowWidest = 0
+            return
+        }
+        guard kind == .network else { return }
+        narrowWidest = max(narrowWidest, natural)
+        guard let since = narrowSince else {
+            narrowSince = now
+            return
+        }
+        if now - since >= Self.networkShrinkDelay {
+            reservedWidth = narrowWidest
+            narrowSince = nil
+            narrowWidest = 0
+        }
+    }
+
+    private static func widestLabels(for kind: MenuBarItemKind) -> [String] {
+        switch kind {
+        case .cpu, .memory, .disk: return ["100%"]
+        case .temperature:         return ["100°"]
+        case .fan:                 return ["9.9k", "999"]
+        case .network:             return []
+        }
     }
 
     // MARK: - Label content per kind
