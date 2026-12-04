@@ -131,6 +131,7 @@ private struct GeneralSettingsTab: View {
     @ObservedObject var startupManager: StartupManager
     @ObservedObject private var privacySettings = PrivacySettings.shared
     @AppStorage(AppLocaleStore.localeOverrideKey) private var localeOverrideIdentifier = AppLocaleStore.systemLocaleValue
+    @State private var languageNeedsRelaunch = false
 
     var body: some View {
         let launchSummary = LaunchAtLoginStatusSummary.make(
@@ -171,6 +172,17 @@ private struct GeneralSettingsTab: View {
                         Text(AppLocaleStore.optionLabel(for: identifier)).tag(identifier)
                     }
                 }
+                if languageNeedsRelaunch {
+                    HStack {
+                        Text("Relaunch Core Monitor to switch languages.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Relaunch Now") {
+                            AppRelauncher.relaunch()
+                        }
+                    }
+                }
             } header: {
                 Text("Language")
             } footer: {
@@ -178,6 +190,13 @@ private struct GeneralSettingsTab: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear {
+            languageNeedsRelaunch = AppLocaleStore.languageChangeNeedsRelaunch()
+        }
+        .onChange(of: localeOverrideIdentifier) { identifier in
+            AppLocaleStore.applyLanguagePreference(storedIdentifier: identifier)
+            languageNeedsRelaunch = AppLocaleStore.languageChangeNeedsRelaunch()
+        }
     }
 
     private var launchBinding: Binding<Bool> {
