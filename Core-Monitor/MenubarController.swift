@@ -322,15 +322,10 @@ final class SingleMenuBarItemController: NSObject, NSPopoverDelegate {
             return ("\(pct)%", tone)
 
         case .network:
-            let download = systemMonitor.networkStats.downloadBytesPerSec
-            let upload = systemMonitor.networkStats.uploadBytesPerSec
-            let dominant = max(download, upload)
-            let arrow = download >= upload ? "↓" : "↑"
-            let label = NetworkThroughputFormatter
-                .abbreviatedRate(bytesPerSecond: dominant)
-                .replacingOccurrences(of: " ", with: "")
-            let tone: StatusTone = dominant < 1_000 ? .secondary : .normal
-            return ("\(arrow)\(label)", tone)
+            return Self.networkStatusLabel(
+                download: systemMonitor.networkStats.downloadBytesPerSec,
+                upload: systemMonitor.networkStats.uploadBytesPerSec
+            )
 
         case .disk:
             let pct = Int(systemMonitor.diskStats.usagePercent.rounded())
@@ -357,6 +352,20 @@ final class SingleMenuBarItemController: NSObject, NSPopoverDelegate {
         let utilization = Double(highestRPM) / Double(max(maximumRPM, 1))
         let tone: StatusTone = utilization > 0.85 ? .critical : utilization > 0.6 ? .warning : .normal
         return (ReadingFormat.rpmShort(highestRPM), tone)
+    }
+
+    static func networkStatusLabel(
+        download: Double,
+        upload: Double,
+        unit: NetworkSpeedUnit = .current
+    ) -> (text: String, tone: StatusTone) {
+        let dominant = max(download, upload)
+        let arrow = download >= upload ? "↓" : "↑"
+        let label = NetworkThroughputFormatter
+            .abbreviatedRate(bytesPerSecond: dominant, unit: unit)
+            .replacingOccurrences(of: " ", with: "")
+        let tone: StatusTone = dominant < 1_000 ? .secondary : .normal
+        return ("\(arrow)\(label)", tone)
     }
 
     private func statusBarIcon() -> NSImage? {

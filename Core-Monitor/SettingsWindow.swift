@@ -131,6 +131,7 @@ private struct GeneralSettingsTab: View {
     @ObservedObject var startupManager: StartupManager
     @ObservedObject private var privacySettings = PrivacySettings.shared
     @AppStorage(AppLocaleStore.localeOverrideKey) private var localeOverrideIdentifier = AppLocaleStore.systemLocaleValue
+    @AppStorage(NetworkSpeedUnit.defaultsKey) private var networkSpeedUnit = NetworkSpeedUnit.bytes
     @State private var languageNeedsRelaunch = false
 
     var body: some View {
@@ -166,6 +167,18 @@ private struct GeneralSettingsTab: View {
             }
 
             Section {
+                Picker("Network speed", selection: $networkSpeedUnit) {
+                    ForEach(NetworkSpeedUnit.allCases) { unit in
+                        Text(verbatim: unit.title).tag(unit)
+                    }
+                }
+            } header: {
+                Text("Units")
+            } footer: {
+                Text("Internet providers advertise speeds in Mbps. 8 Mbps is 1 MB/s.")
+            }
+
+            Section {
                 Picker("Language", selection: $localeOverrideIdentifier) {
                     Text("System Default").tag(AppLocaleStore.systemLocaleValue)
                     ForEach(AppLocaleStore.supportedLocaleIdentifiers, id: \.self) { identifier in
@@ -196,6 +209,10 @@ private struct GeneralSettingsTab: View {
         .onChange(of: localeOverrideIdentifier) { identifier in
             AppLocaleStore.applyLanguagePreference(storedIdentifier: identifier)
             languageNeedsRelaunch = AppLocaleStore.languageChangeNeedsRelaunch()
+        }
+        .onChange(of: networkSpeedUnit) { _ in
+            // Relabel the menu bar now instead of on the next sample.
+            NotificationCenter.default.post(name: .menuBarSettingsDidChange, object: nil)
         }
     }
 
