@@ -95,6 +95,7 @@ Reinstall the bundled helper when you update. For compatibility and hardware-tes
 ## Menu bar and Touch Bar
 
 - Choose which readings show in the menu bar.
+- Show network speeds in MB/s or Mbps. Change it in Settings → General → Units.
 - Open a compact popover for a larger summary.
 - Put live widgets on the Touch Bar, if your Mac has one.
 

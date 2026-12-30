@@ -613,12 +613,8 @@ final class NetworkGroupView: NSView, TouchBarThemable {
     }
 
     func update(upKBs: Double, downMBs: Double) {
-        upLabel.stringValue = upKBs >= 1000
-            ? String(format: "↑ %.1f MB/s", upKBs / 1000)
-            : String(format: "↑ %.0f KB/s", upKBs)
-        downLabel.stringValue = downMBs >= 1
-            ? String(format: "↓ %.1f MB/s", downMBs)
-            : String(format: "↓ %.0f KB/s", downMBs * 1000)
+        upLabel.stringValue = "↑ " + NetworkThroughputFormatter.touchBarRate(bytesPerSecond: upKBs * 1_000)
+        downLabel.stringValue = "↓ " + NetworkThroughputFormatter.touchBarRate(bytesPerSecond: downMBs * 1_000_000)
     }
 
     private func applyTheme() {
@@ -722,12 +718,8 @@ final class CombinedGroupView: NSView, TouchBarThemable {
     }
 
     func update(snap: TouchBarSystemSnapshot) {
-        upLabel.stringValue = snap.netUpKBs >= 1000
-            ? String(format: "↑ %.1f MB/s", snap.netUpKBs / 1000)
-            : String(format: "↑ %.0f KB/s", snap.netUpKBs)
-        downLabel.stringValue = snap.netDownMBs >= 1
-            ? String(format: "↓ %.1f MB/s", snap.netDownMBs)
-            : String(format: "↓ %.0f KB/s", snap.netDownMBs * 1000)
+        upLabel.stringValue = "↑ " + NetworkThroughputFormatter.touchBarRate(bytesPerSecond: snap.netUpKBs * 1_000)
+        downLabel.stringValue = "↓ " + NetworkThroughputFormatter.touchBarRate(bytesPerSecond: snap.netDownMBs * 1_000_000)
 
         memLabel.stringValue = String(format: "MEM\n%.0f%%", snap.memPct)
         cpuLabel.stringValue = String(format: "CPU\n%.0f°", snap.cpuTempC)
